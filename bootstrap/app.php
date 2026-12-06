@@ -13,15 +13,25 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+<<<<<<< HEAD
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+=======
+  ->withMiddleware(function (Middleware $middleware) {
+>>>>>>> temp-avance
         $middleware->web(append: [
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
+
+        $middleware->redirectTo(
+            guests: '/login',
+            users: '/principal' // 👇 CAMBIADO AQUÍ
+        );
     })
+    
     ->withExceptions(function (Exceptions $exceptions) {
         //
     })->create();
