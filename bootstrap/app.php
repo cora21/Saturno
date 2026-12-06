@@ -13,13 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-<<<<<<< HEAD
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
-=======
-  ->withMiddleware(function (Middleware $middleware) {
->>>>>>> temp-avance
         $middleware->web(append: [
             HandleAppearance::class,
             HandleInertiaRequests::class,
@@ -28,10 +24,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->redirectTo(
             guests: '/login',
-            users: '/principal' // 👇 CAMBIADO AQUÍ
+            users: '/principal'
         );
     })
-    
     ->withExceptions(function (Exceptions $exceptions) {
         //
     })->create();
