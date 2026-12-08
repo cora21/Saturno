@@ -41,24 +41,25 @@ export default function Login({ status, canResetPassword }: LoginProps) {
 
             {/* TARJETA GLASSMORPHISM CÓSMICA */}
             <div className="relative w-full max-w-[360px] bg-[#090d16]/70 backdrop-blur-2xl border border-slate-800/60 rounded-[2.5rem] p-8 pt-20 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)]">
-                
-                {/* 🌌 NUEVO SATURNO GIGANTE FLOTANTE */}
+
+                {/* 🌌 SATURNO GIGANTE FLOTANTE */}
                 <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-44 h-44 flex items-center justify-center pointer-events-none select-none">
-                    {/* El drop-shadow le da ese aura de gas brillante que se ve en las fotos del espacio */}
-                    <svg className="w-full h-full drop-shadow-[0_0_20px_rgba(37,99,235,0.35)]" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <svg
+                        className="w-full h-full drop-shadow-[0_0_20px_rgba(37,99,235,0.35)]"
+                        viewBox="0 0 100 100"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                    >
                         <defs>
-                            {/* Degradado del cuerpo de Saturno */}
                             <linearGradient id="planetGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                                 <stop offset="0%" stopColor="#38bdf8" />
                                 <stop offset="40%" stopColor="#2563eb" />
                                 <stop offset="100%" stopColor="#4c1d95" />
                             </linearGradient>
-                            {/* Degradado de los anillos */}
                             <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="0%">
                                 <stop offset="0%" stopColor="#60a5fa" />
                                 <stop offset="100%" stopColor="#a855f7" />
                             </linearGradient>
-                            {/* Máscaras de corte para superposición 3D */}
                             <clipPath id="topHalf">
                                 <rect x="0" y="0" width="100" height="50" />
                             </clipPath>
@@ -67,7 +68,6 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                             </clipPath>
                         </defs>
 
-                        {/* Inclinación exacta del eje orbital del logo */}
                         <g transform="rotate(-14, 50, 50)">
                             {/* 1. Parte trasera de los anillos */}
                             <g clipPath="url(#topHalf)">
@@ -75,7 +75,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                 <ellipse cx="50" cy="50" rx="38" ry="8.1" stroke="url(#ringGrad)" strokeWidth="1.5" fill="none" opacity="0.8" />
                             </g>
 
-                            {/* 2. Esfera gigante del planeta */}
+                            {/* 2. Esfera del planeta */}
                             <circle cx="50" cy="50" r="22" fill="url(#planetGrad)" />
 
                             {/* 3. Parte delantera de los anillos */}
@@ -86,18 +86,21 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                         </g>
                     </svg>
                 </div>
+
+                {/* TÍTULO SATURNO */}
                 <div>
-                    <Label 
-    htmlFor="remember" 
-    className="block text-center w-full text-3xl font-bold tracking-[0.3em] bg-gradient-to-r from-[#38bdf8] via-[#2563eb] to-[#a855f7] bg-clip-text text-transparent cursor-pointer select-none hover:opacity-80 transition-opacity duration-300"
->
-    SATURNO
-</Label>
+                    <Label
+                        htmlFor="remember"
+                        className="block text-center w-full text-3xl font-bold tracking-[0.3em] bg-gradient-to-r from-[#38bdf8] via-[#2563eb] to-[#a855f7] bg-clip-text text-transparent cursor-pointer select-none hover:opacity-80 transition-opacity duration-300"
+                    >
+                        SATURNO
+                    </Label>
                 </div>
                 <br />
+
                 {/* FORMULARIO */}
                 <form className="flex flex-col gap-5" onSubmit={submit}>
-                    
+
                     {/* CAMPO: EMAIL */}
                     <div className="flex flex-col gap-1 text-left">
                         <div className="flex items-center bg-[#131b2e]/90 border border-slate-800 rounded-md overflow-hidden focus-within:border-indigo-500/70 transition-colors h-12">
@@ -120,17 +123,6 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                         <InputError message={errors.email} className="mt-1 text-xs text-red-400" />
                     </div>
 
-<<<<<<< HEAD
-                    <div className="flex items-center space-x-3">
-                        <Checkbox
-                            id="remember"
-                            name="remember"
-                            checked={data.remember}
-                            onClick={() => setData('remember', !data.remember)}
-                            tabIndex={3}
-                        />
-                        <Label htmlFor="remember">Remember me</Label>
-=======
                     {/* CAMPO: PASSWORD */}
                     <div className="flex flex-col gap-1 text-left">
                         <div className="flex items-center bg-[#131b2e]/90 border border-slate-800 rounded-md overflow-hidden focus-within:border-indigo-500/70 transition-colors h-12">
@@ -150,37 +142,43 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                             />
                         </div>
                         <InputError message={errors.password} className="mt-1 text-xs text-red-400" />
->>>>>>> temp-avance
                     </div>
 
                     {/* RECUÉRDAME & RECUPERAR CLAVE */}
                     <div className="flex items-center justify-between text-xs text-slate-400 px-1 mt-1">
                         <div className="flex items-center space-x-2">
-                            <Checkbox 
-                                id="remember" 
-                                name="remember" 
-                                tabIndex={3} 
+                            <Checkbox
+                                id="remember"
+                                name="remember"
+                                tabIndex={3}
                                 checked={data.remember}
                                 onCheckedChange={(checked) => setData('remember', !!checked)}
                                 className="border-slate-700 data-[state=checked]:bg-indigo-600 data-[state=checked]:border-indigo-600"
                             />
-                            <Label htmlFor="remember" className="text-xs text-slate-400 font-medium cursor-pointer select-none hover:text-slate-300">
+                            <Label
+                                htmlFor="remember"
+                                className="text-xs text-slate-400 font-medium cursor-pointer select-none hover:text-slate-300"
+                            >
                                 Recuerdame
                             </Label>
                         </div>
-                        
+
                         {canResetPassword && (
-                            <TextLink href={route('password.request')} className="text-xs text-slate-500 hover:text-indigo-400 transition-colors" tabIndex={5}>
+                            <TextLink
+                                href={route('password.request')}
+                                className="text-xs text-slate-500 hover:text-indigo-400 transition-colors"
+                                tabIndex={5}
+                            >
                                 ¿Olvidaste tu contraseña?
                             </TextLink>
                         )}
                     </div>
 
                     {/* BOTÓN LOGIN */}
-                    <Button 
-                        type="submit" 
-                        className="mt-2 w-full h-11 bg-gradient-to-r from-[#1d2d44] to-[#2e4766] hover:from-[#243854] hover:to-[#38567a] text-slate-200 text-xs font-bold tracking-widest uppercase rounded-xl shadow-lg border border-slate-800/50 transition-all flex items-center justify-center" 
-                        tabIndex={4} 
+                    <Button
+                        type="submit"
+                        className="mt-2 w-full h-11 bg-gradient-to-r from-[#1d2d44] to-[#2e4766] hover:from-[#243854] hover:to-[#38567a] text-slate-200 text-xs font-bold tracking-widest uppercase rounded-xl shadow-lg border border-slate-800/50 transition-all flex items-center justify-center"
+                        tabIndex={4}
                         disabled={processing}
                     >
                         {processing ? (
@@ -191,21 +189,13 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                     </Button>
                 </form>
 
-<<<<<<< HEAD
-                <div className="text-center text-sm text-muted-foreground">
-                    Don't have an account?{' '}
-                    <TextLink href={route('register')} tabIndex={5}>
-                        Sign up
-                    </TextLink>
-                </div>
-            </form>
-
-            {status && <div className="mb-4 text-center text-sm font-medium text-green-600">{status}</div>}
-        </AuthLayout>
-=======
-                {status && <div className="mt-4 text-center text-sm font-medium text-green-400">{status}</div>}
+                {/* MENSAJE DE ESTADO (ej. "Te enviamos un correo para restablecer tu contraseña") */}
+                {status && (
+                    <div className="mt-4 text-center text-sm font-medium text-green-400">
+                        {status}
+                    </div>
+                )}
             </div>
         </div>
->>>>>>> temp-avance
     );
 }

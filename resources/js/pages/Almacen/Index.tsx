@@ -4,6 +4,47 @@ import ModalBase from '../../components/ModalBase';
 import TablaBase, { Column } from '../../components/TablaBase';
 import { useForm, usePage, router } from '@inertiajs/react';
 import { Trash2, Download, Edit, Eye } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+
+
+function EstadoToggle({ almacenId, activo }) {
+    const [loading, setLoading] = useState(false);
+
+    const handleToggle = () => {
+        if (loading) return;
+        setLoading(true);
+
+        router.patch(
+            route('almacen.toggleActivo', almacenId),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setLoading(false),
+            }
+        );
+    };
+
+    return (
+        <button
+            type="button"
+            onClick={handleToggle}
+            disabled={loading}
+            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium transition-all ${
+                activo
+                    ? 'bg-green-900/40 text-green-300 border border-green-700/50 hover:bg-green-900/60'
+                    : 'bg-red-900/40 text-red-300 border border-red-700/50 hover:bg-red-900/60'
+            } ${loading ? 'opacity-60 cursor-wait' : 'cursor-pointer'}`}
+            title={activo ? 'Clic para desactivar' : 'Clic para activar'}
+        >
+            {loading ? (
+                <Loader2 className="w-3 h-3 mr-1.5 animate-spin" />
+            ) : (
+                <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${activo ? 'bg-green-400' : 'bg-red-400'}`} />
+            )}
+            {activo ? 'Activo' : 'Inactivo'}
+        </button>
+    );
+}
 
 interface Almacen { 
     id: number; 
@@ -11,7 +52,7 @@ interface Almacen {
     direccion?: string;
     observaciones?: string;
     orden?: number;
-    estado?: 'activo' | 'inactivo';
+    activo: boolean;   // ✅ ahora sí existe
 }
 
 interface Props { 
@@ -88,23 +129,21 @@ export default function Index({ almacenes }: Props) {
             ),
         },
         {
-            key: 'estado',
+            key: 'activo',
             label: 'Estado',
             width: 'w-32',
             align: 'center',
             sortable: true,
-            filterable: true,
-            render: (value) => {
-                const isActive = value === 'activo';
+            filterable: false,
+            render: (value, row) => {
+                // `value` viene como 1/0 o true/false desde el backend
+                const isActive = value === true || value === 1 || value === '1';
+
                 return (
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                        isActive 
-                            ? 'bg-green-900/40 text-green-300 border border-green-700/50' 
-                            : 'bg-red-900/40 text-red-300 border border-red-700/50'
-                    }`}>
-                        <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${isActive ? 'bg-green-400' : 'bg-red-400'}`}></span>
-                        {isActive ? 'Activo' : 'Inactivo'}
-                    </span>
+                    <EstadoToggle
+                        almacenId={row.id}
+                        activo={isActive}
+                    />
                 );
             },
         },

@@ -61,10 +61,23 @@ class AlmacenController extends Controller{
             'nombre.required' => 'Este campo es obligatorio.',
         ]);
         $almacen = Almacen::find($id);
-        $almacen->update($request->all());
+        $almacen->update($validatedData);
         return redirect()->route('almacen.index')->with('success', 'Almacén actualizado exitosamente.');
 
     }
 
+    public function toggleActivo($id)
+{
+    $almacen = Almacen::findOrFail($id);
+    $almacen->activo = !$almacen->activo;
+    $almacen->save();
+
+    return redirect()->route('almacen.index')->with(
+        'success',
+        $almacen->activo
+            ? 'Almacén activado correctamente.'
+            : 'Almacén desactivado correctamente.'
+    );
+}
 
 }
