@@ -19,25 +19,25 @@ class AlmacenController extends Controller{
         ]);
     }
 
-    public function store(Request $request){
+public function store(Request $request)
+{
     $validatedData = $request->validate([
-        'nombre' => 'required|max:255',
-        'direccion' => 'nullable|max:255',
+        'nombre'        => 'required|max:255|unique:almacenes,nombre',
+        'direccion'     => 'nullable|max:255',
         'observaciones' => 'nullable|max:1000',
+        'activo'        => 'boolean',
     ], [
         'nombre.required' => 'El nombre es obligatorio.',
-        'nombre.max' => 'El nombre no puede tener más de 255 caracteres.',
-        'direccion.max' => 'La dirección no puede tener más de 255 caracteres.',
+        'nombre.unique'   => 'Ya existe un almacén con ese nombre.',
+        'nombre.max'      => 'El nombre no puede tener más de 255 caracteres.',
+        'direccion.max'   => 'La dirección no puede tener más de 255 caracteres.',
         'observaciones.max' => 'Las observaciones no pueden tener más de 1000 caracteres.',
     ]);
 
-    // Crear el almacén
     Almacen::create($validatedData);
 
-    // 👇 En Inertia, redirigimos de vuelta con un mensaje flash
     return redirect()->route('almacen.index')->with('success', 'Almacén registrado exitosamente.');
 }
-
     public function show($id){
         $almacen = Almacen::find($id);
         return view('layouts.almacen.show', compact('almacen'));
@@ -53,21 +53,27 @@ class AlmacenController extends Controller{
 
 
     public function update(Request $request, $id){
-        $validatedData = $request->validate([
-            'nombre' => 'required|max:255', // Valida que sea obligatorio, string, y de un tamaño razonable
-            'direccion' => 'nullable|max:255', // Campo opcional
-            'observaciones' => 'nullable|max:1000', // Observaciones más largas pero opcionales
-        ], [
-            'nombre.required' => 'Este campo es obligatorio.',
-        ]);
-        $almacen = Almacen::find($id);
-        $almacen->update($validatedData);
-        return redirect()->route('almacen.index')->with('success', 'Almacén actualizado exitosamente.');
+    $almacen = Almacen::findOrFail($id);
 
-    }
+    $validatedData = $request->validate([
+        'nombre'        => 'sometimes|required|max:255|unique:almacenes,nombre,' . $id,
+        'direccion'     => 'sometimes|nullable|max:255',
+        'observaciones' => 'sometimes|nullable|max:1000',
+        'activo'        => 'sometimes|boolean',
+    ], [
+        'nombre.required' => 'Este campo es obligatorio.',
+        'nombre.unique'   => 'Ya existe un almacén con ese nombre.',
+        'nombre.max'      => 'El nombre no puede tener más de 255 caracteres.',
+        'direccion.max'   => 'La dirección no puede tener más de 255 caracteres.',
+        'observaciones.max' => 'Las observaciones no pueden tener más de 1000 caracteres.',
+    ]);
 
-    public function toggleActivo($id)
-{
+    $almacen->update($validatedData);
+
+    return redirect()->route('almacen.index')->with('success', 'Almacén actualizado exitosamente.');
+}
+
+    public function toggleActivo($id){
     $almacen = Almacen::findOrFail($id);
     $almacen->activo = !$almacen->activo;
     $almacen->save();
@@ -79,5 +85,17 @@ class AlmacenController extends Controller{
             : 'Almacén desactivado correctamente.'
     );
 }
+
+public function destroy($id){
+    $almacen = Almacen::findOrFail($id);
+    $nombre = $almacen->nombre;
+    $almacen->delete();
+
+    return redirect()->route('almacen.index')->with(
+        'success',
+        "Almacén «{$nombre}» eliminado correctamente."
+    );
+}
+
 
 }

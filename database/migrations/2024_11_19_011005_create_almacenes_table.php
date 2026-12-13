@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('almacenes', function (Blueprint $table) {
             $table->id();
-            $table->string('nombre')->nullable();
+            $table->string('nombre')->nullable()->unique();
             $table->string('direccion')->nullable();
             $table->string('observaciones')->nullable();
             $table->boolean('activo')->default(true); // 1 = activo, 0 = inactivo
@@ -21,11 +21,10 @@ return new class extends Migration
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
-    {
-        Schema::dropIfExists('almacenes');
-    }
+{
+    Schema::table('almacenes', function (Blueprint $table) {
+        $table->dropUnique(['nombre']);
+    });
+}
 };
