@@ -3,6 +3,10 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AlmacenController;
 use App\Http\Controllers\MetodoPagoController;
+use App\Http\Controllers\Contabilidad\LibroVentaController;
+use App\Http\Controllers\Contabilidad\NotaAjusteController;
+use App\Http\Controllers\Contabilidad\ClienteController;
+
 use Inertia\Inertia;
 
 // Redirección inicial al login
@@ -32,13 +36,30 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Métodos de pago
     Route::get('/metodoPago', [MetodoPagoController::class, 'index'])->name('metodoPago.index');
 
-
+        // Contabilidad
     Route::prefix('contabilidad')->name('contabilidad.')->group(function () {
-    Route::get('/libro-ventas', fn () => inertia('Contabilidad/LibroVentas/ventasIndex'))->name('libro-ventas');
-    Route::get('/libro-compras', fn () => inertia('Contabilidad/LibroCompras/comprasIndex'))->name('libro-compras');
-    Route::get('/retencion-iva', fn () => inertia('Contabilidad/RetencionIva/ivaIndex'))->name('retencion-iva');
-    Route::get('/retencion-islr', fn () => inertia('Contabilidad/RetencionIslr/islrIndex'))->name('retencion-islr');
-});
+
+        Route::get('/libro-ventas', [LibroVentaController::class, 'index'])->name('libro-ventas');
+
+        Route::prefix('libro-ventas')->name('libro-ventas.')->group(function () {
+            Route::get('/data',         [LibroVentaController::class, 'data'])->name('data');
+            Route::post('/',            [LibroVentaController::class, 'store'])->name('store');
+            Route::post('/bulk-delete', [LibroVentaController::class, 'bulkDelete'])->name('bulk-delete');
+            Route::post('/reorder',     [LibroVentaController::class, 'reorder'])->name('reorder');
+            Route::get('/resumen',      [LibroVentaController::class, 'resumen'])->name('resumen');
+
+            // Notas primero (segmento fijo 'notas')
+            Route::put('/notas/{nota}',    [NotaAjusteController::class, 'update'])->name('notas.update');
+            Route::delete('/notas/{nota}', [NotaAjusteController::class, 'destroy'])->name('notas.destroy');
+
+            // Factura
+            Route::put('/{venta}',        [LibroVentaController::class, 'update'])->name('update');
+            Route::delete('/{venta}',     [LibroVentaController::class, 'destroy'])->name('destroy');
+            Route::post('/{venta}/notas', [NotaAjusteController::class, 'store'])->name('notas.store');
+        });
+
+        Route::post('/clientes', [ClienteController::class, 'store'])->name('clientes.store');
+    });
     
 });
 
