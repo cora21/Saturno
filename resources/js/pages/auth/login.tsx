@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
-import { LoaderCircle, User, Lock } from 'lucide-react';
-import { FormEventHandler } from 'react';
+import { LoaderCircle, User, Lock, Eye, EyeOff } from 'lucide-react';
+import { FormEventHandler, useState  } from 'react';
+
 
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
@@ -26,6 +27,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
         password: '',
         remember: false,
     });
+    const [showPassword, setShowPassword] = useState(false);
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -131,7 +133,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                             </div>
                             <Input
                                 id="password"
-                                type="password"
+                                type={showPassword ? 'text' : 'password'}
                                 required
                                 tabIndex={2}
                                 autoComplete="current-password"
@@ -140,6 +142,21 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                 placeholder="Contraseña"
                                 className="flex-1 bg-transparent border-0 rounded-none text-slate-100 placeholder-slate-500 focus-visible:ring-0 focus-visible:ring-offset-0 h-full text-sm px-3"
                             />
+                            {/* 👁️ OJO para mostrar/ocultar */}
+                            <button
+                                type="button"
+                                onClick={() => setShowPassword(!showPassword)}
+                                tabIndex={-1}
+                                className="w-10 h-full flex items-center justify-center text-slate-500 hover:text-indigo-400 transition-colors focus:outline-none"
+                                title={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                                aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                            >
+                                {showPassword ? (
+                                    <EyeOff className="h-[17px] w-[17px]" />
+                                ) : (
+                                    <Eye className="h-[17px] w-[17px]" />
+                                )}
+                            </button>
                         </div>
                         <InputError message={errors.password} className="mt-1 text-xs text-red-400" />
                     </div>
