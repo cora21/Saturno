@@ -6,6 +6,8 @@ use App\Http\Controllers\MetodoPagoController;
 use App\Http\Controllers\Contabilidad\LibroVentaController;
 use App\Http\Controllers\Contabilidad\NotaAjusteController;
 use App\Http\Controllers\Contabilidad\ClienteController;
+use App\Http\Controllers\ConfiguracionGeneralController;
+
 
 use Inertia\Inertia;
 
@@ -24,6 +26,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/principal', function () {
         return Inertia::render('Principal');
     })->name('principal');
+
+    //Configuracion
+    Route::get('/configuracion-general', [ConfiguracionGeneralController::class, 'index'])->name('configuracionGeneral.index');
+    Route::post('/configuracion-general/backup', [ConfiguracionGeneralController::class, 'crearBackup'])->name('configuracionGeneral.backup');
 
     // Almacén
     Route::get('/almacen', [AlmacenController::class, 'index'])->name('almacen.index');
@@ -58,7 +64,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/{venta}/notas', [NotaAjusteController::class, 'store'])->name('notas.store');
         });
 
-        Route::post('/clientes', [ClienteController::class, 'store'])->name('clientes.store');
+            Route::post('/clientes', [ClienteController::class, 'store'])->name('clientes.store');
     });
     
 });

@@ -97,6 +97,12 @@ export default function AppLayout({ children }: Props) {
                             items={contabilidadItems}
                             activePattern="/contabilidad"
                         />
+                        <Link
+                            href={route('configuracionGeneral.index')}
+                            className="px-2.5 py-1 rounded-md hover:bg-slate-800 hover:text-slate-200 transition-colors"
+                        >
+                            Configuración General
+                        </Link>
                     </div>
                 </div>
 
