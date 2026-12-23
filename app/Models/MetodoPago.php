@@ -2,14 +2,28 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class MetodoPago extends Model{
-    use HasFactory;
+class MetodoPago extends Model
+{
+    protected $table = 'metodo_pagos';
+
     protected $fillable = [
-        'nombreMetPago',
-        'observacionesMetPago',
-        'imagenMetPago'
+        'empresa_id',
+        'nombre',
+        'observaciones',
+        'imagen',
+        'icono',
+        'activo',
     ];
+
+    protected $casts = [
+        'activo' => 'boolean',
+    ];
+
+    public function empresa(): BelongsTo
+    {
+        return $this->belongsTo(Empresa::class, 'empresa_id');
+    }
 }
