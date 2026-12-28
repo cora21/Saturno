@@ -91,6 +91,20 @@ export default function AppLayout({ children }: Props) {
                             Métodos de Pago
                         </Link>
 
+                        <Link
+                            href={route('categoria.index')}
+                            className="px-2.5 py-1 rounded-md hover:bg-slate-800 hover:text-slate-200 transition-colors"
+                        >
+                            Categorías
+                        </Link>
+
+                        <Link
+                            href={route('proveedor.index')} 
+                            className="px-2.5 py-1 rounded-md hover:bg-slate-800 hover:text-slate-200 transition-colors"
+                        >
+                            Proveedores
+                        </Link>
+
                         {/* 👇 DROPDOWN CONTABILIDAD */}
                         <NavDropdown
                             label="Contabilidad"

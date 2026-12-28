@@ -8,17 +8,27 @@ use Illuminate\Database\Eloquent\Model;
 class Proveedor extends Model
 {
     use HasFactory;
+
     protected $table = 'proveedores';
+
     protected $fillable = [
         'nombreProveedor',
         'telefonoProveedor',
         'emailProveedor',
         'rif_cedula',
         'direccionProveedor',
-        'nacionalidad'
+        'nacionalidad',
+        'orden',
+        'activo',
     ];
-    // Relación con Productos
-    public function productos(){
+
+    protected $casts = [
+        'activo' => 'boolean',
+        'orden'  => 'integer',
+    ];
+
+    public function productos()
+    {
         return $this->hasMany(Producto::class, 'proveedor_id');
     }
 }

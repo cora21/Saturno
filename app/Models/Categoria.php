@@ -2,19 +2,21 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Categoria extends Model
 {
-    use HasFactory;
     protected $table = 'categorias';
+
     protected $fillable = [
         'nombre',
-        'descripcion'
+        'descripcion',
+        'orden',
+        'activo',
     ];
-    // Relación con Productos
-    public function productos(){
-        return $this->hasMany(Producto::class, 'categoria_id');
-    }
+
+    protected $casts = [
+        'activo' => 'boolean',
+        'orden'  => 'integer',
+    ];
 }

@@ -4,34 +4,26 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-class CreateProveedoresTable extends Migration
+return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     *
-     * @return void
-     */
-    public function up()
+    public function up(): void
     {
         Schema::create('proveedores', function (Blueprint $table) {
             $table->id();
-            $table->string('nombreProveedor')->nullable();
-            $table->string('telefonoProveedor')->nullable();
+            $table->string('nombreProveedor');
+            $table->string('telefonoProveedor', 20);
             $table->string('emailProveedor')->nullable();
-            $table->string('rif_cedula')->nullable();
-            $table->string('nacionalidad')->nullable();
-            $table->text('direccionProveedor')->nullable();
+            $table->string('rif_cedula', 30);
+            $table->string('direccionProveedor')->nullable();
+            $table->string('nacionalidad', 50)->nullable();
+            $table->unsignedInteger('orden')->default(0);
+            $table->boolean('activo')->default(true);
             $table->timestamps();
         });
     }
 
-    /**
-     * Reverse the migrations.
-     *
-     * @return void
-     */
-    public function down()
+    public function down(): void
     {
         Schema::dropIfExists('proveedores');
     }
-}
+};
