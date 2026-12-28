@@ -1,10 +1,10 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Head, usePage, router, useForm } from '@inertiajs/react';
 import AppLayout from '@/layouts2/AppLayout';
 import ModalBase from '@/components/ModalBase';
 import {
     Banknote, Smartphone, CreditCard, Wallet, Plus, Pencil, Trash2,
-    Image as ImageIcon, Power, Loader2, X, Check
+    Power, Search, X, Check, AlertTriangle
 } from 'lucide-react';
 
 // ============ TIPOS ============
@@ -22,9 +22,11 @@ interface Props {
 }
 
 interface FlashProps {
-    flash?: { success?: string };
+    flash?: { success?: string; error?: string };
     [key: string]: unknown;
 }
+
+type Estado = 'todos' | 'activos' | 'inactivos';
 
 // ============ MAPA DE ICONOS ============
 const ICON_MAP: Record<string, React.ReactNode> = {
@@ -46,38 +48,65 @@ const ICONOS_DISPONIBLES = [
 // ============ COMPONENTE PRINCIPAL ============
 export default function Index({ metodos }: Props) {
     const { flash } = usePage<FlashProps>().props;
-    const [showFlash, setShowFlash] = useState(true);
+
+    // Mensaje flotante: aparece con cada respuesta del servidor y se oculta solo
+    const [aviso, setAviso] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
+    useEffect(() => {
+        if (flash?.success) setAviso({ kind: 'ok', msg: flash.success });
+        else if (flash?.error) setAviso({ kind: 'err', msg: flash.error });
+        else return;
+        const t = setTimeout(() => setAviso(null), 4000);
+        return () => clearTimeout(t);
+    }, [flash]);
 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editing, setEditing] = useState<MetodoPago | null>(null);
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+    const [fileKey, setFileKey] = useState(0);   // para vaciar el <input type="file">
+
+    // Búsqueda y filtro
+    const [q, setQ] = useState('');
+    const [estado, setEstado] = useState<Estado>('todos');
 
     // ============ FORMULARIO ============
-    const { data, setData, post, put, processing, errors, reset, forceFormData } = useForm({
+    // IMPORTANTE: al editar se envía por POST con _method = 'put'.
+    // Laravel no lee archivos en un PUT real, por eso antes no guardaba.
+    const { data, setData, post, processing, errors, reset, clearErrors } = useForm({
         nombre: '',
         observaciones: '',
         icono: 'otro',
         imagen: null as File | null,
+        quitar_imagen: 0 as 0 | 1,
         _method: 'post' as 'post' | 'put',
     });
+
+    // Libera la URL temporal de la vista previa
+    useEffect(() => {
+        return () => { if (previewUrl) URL.revokeObjectURL(previewUrl); };
+    }, [previewUrl]);
 
     const openCreate = () => {
         setEditing(null);
         reset();
+        clearErrors();
         setPreviewUrl(null);
+        setFileKey(k => k + 1);
         setIsModalOpen(true);
     };
 
     const openEdit = (m: MetodoPago) => {
         setEditing(m);
+        clearErrors();
         setData({
             nombre: m.nombre,
             observaciones: m.observaciones ?? '',
             icono: m.icono ?? 'otro',
             imagen: null,
+            quitar_imagen: 0,
             _method: 'put',
         });
         setPreviewUrl(null);
+        setFileKey(k => k + 1);
         setIsModalOpen(true);
     };
 
@@ -85,30 +114,30 @@ export default function Index({ metodos }: Props) {
         setIsModalOpen(false);
         setEditing(null);
         reset();
+        clearErrors();
         setPreviewUrl(null);
+        setFileKey(k => k + 1);
     };
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0] ?? null;
-        setData('imagen', file);
-        if (file) setPreviewUrl(URL.createObjectURL(file));
-        else setPreviewUrl(null);
+        setData(d => ({ ...d, imagen: file, quitar_imagen: file ? 0 : d.quitar_imagen }));
+        setPreviewUrl(file ? URL.createObjectURL(file) : null);
     };
 
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        forceFormData();
-        if (editing) {
-            put(route('metodoPago.update', editing.id), {
-                preserveScroll: true,
-                onSuccess: () => closeModal(),
-            });
-        } else {
-            post(route('metodoPago.store'), {
-                preserveScroll: true,
-                onSuccess: () => closeModal(),
-            });
-        }
+    const handleSubmit = (e?: React.FormEvent) => {
+        e?.preventDefault();
+        if (processing) return;
+
+        const options = {
+            preserveScroll: true,
+            forceFormData: true,
+            onSuccess: () => closeModal(),
+        };
+
+        // Crear y editar van por POST; al editar, _method:'put' le dice a Laravel que es una actualización
+        if (editing) post(route('metodoPago.update', editing.id), options);
+        else post(route('metodoPago.store'), options);
     };
 
     const handleDelete = (m: MetodoPago) => {
@@ -123,20 +152,43 @@ export default function Index({ metodos }: Props) {
         });
     };
 
+    // ============ FILTRADO ============
+    const visibles = useMemo(() => {
+        const term = q.trim().toLowerCase();
+        return metodos.filter(m => {
+            if (estado === 'activos' && !m.activo) return false;
+            if (estado === 'inactivos' && m.activo) return false;
+            if (!term) return true;
+            return m.nombre.toLowerCase().includes(term) || (m.observaciones ?? '').toLowerCase().includes(term);
+        });
+    }, [metodos, q, estado]);
+
+    const totalActivos = metodos.filter(m => m.activo).length;
+
     // ============ RENDER ============
     return (
         <AppLayout>
             <Head title="Métodos de Pago" />
 
-            {showFlash && flash?.success && (
-                <div className="mb-4 p-4 bg-green-900/50 border border-green-700 rounded-lg text-green-200 flex items-center justify-between">
-                    <span>{flash.success}</span>
-                    <button onClick={() => setShowFlash(false)} className="text-green-400 hover:text-green-200 text-xl leading-none">×</button>
+            {/* Aviso flotante */}
+            {aviso && (
+                <div
+                    className={`fixed bottom-5 right-5 z-[60] flex items-center gap-2 px-4 py-2.5 rounded-lg border text-sm shadow-lg ${
+                        aviso.kind === 'ok'
+                            ? 'bg-emerald-950 border-emerald-700 text-emerald-200'
+                            : 'bg-red-950 border-red-700 text-red-200'
+                    }`}
+                >
+                    {aviso.kind === 'ok' ? <Check className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+                    {aviso.msg}
+                    <button onClick={() => setAviso(null)} className="ml-2 opacity-70 hover:opacity-100">
+                        <X className="w-3.5 h-3.5" />
+                    </button>
                 </div>
             )}
 
             {/* Encabezado */}
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-sm flex justify-between items-center mb-6">
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-sm flex justify-between items-center mb-4">
                 <div>
                     <h1 className="text-2xl font-bold text-indigo-400">Métodos de Pago</h1>
                     <p className="text-slate-400 mt-1 text-sm">Administra las formas de pago disponibles para la facturación.</p>
@@ -150,6 +202,37 @@ export default function Index({ metodos }: Props) {
                 </button>
             </div>
 
+            {/* Barra de búsqueda y filtro */}
+            {metodos.length > 0 && (
+                <div className="flex flex-wrap items-center gap-3 mb-4">
+                    <div className="relative">
+                        <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                            value={q}
+                            onChange={e => setQ(e.target.value)}
+                            placeholder="Buscar método…"
+                            className="pl-9 pr-3 py-2 w-64 bg-slate-900 border border-slate-800 rounded-lg text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-indigo-500"
+                        />
+                    </div>
+                    <div className="flex items-center bg-slate-900 border border-slate-800 rounded-lg p-0.5">
+                        {(['todos', 'activos', 'inactivos'] as Estado[]).map(e => (
+                            <button
+                                key={e}
+                                onClick={() => setEstado(e)}
+                                className={`px-3 py-1.5 text-xs font-medium rounded-md capitalize transition-colors ${
+                                    estado === e ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                                }`}
+                            >
+                                {e}
+                            </button>
+                        ))}
+                    </div>
+                    <span className="text-xs text-slate-500">
+                        {totalActivos} activo{totalActivos !== 1 ? 's' : ''} de {metodos.length}
+                    </span>
+                </div>
+            )}
+
             {/* Grid de tarjetas */}
             {metodos.length === 0 ? (
                 <div className="bg-slate-900 border border-dashed border-slate-700 rounded-xl p-12 text-center">
@@ -159,9 +242,13 @@ export default function Index({ metodos }: Props) {
                         Crear el primero
                     </button>
                 </div>
+            ) : visibles.length === 0 ? (
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-10 text-center text-sm text-slate-500">
+                    Ningún método coincide con la búsqueda.
+                </div>
             ) : (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                    {metodos.map((m) => {
+                    {visibles.map((m) => {
                         const icono = m.icono && ICON_MAP[m.icono] ? ICON_MAP[m.icono] : ICON_MAP.otro;
                         return (
                             <div
@@ -172,14 +259,12 @@ export default function Index({ metodos }: Props) {
                                         : 'border-slate-800/50 opacity-60'
                                 }`}
                             >
-                                {/* Badge inactivo */}
                                 {!m.activo && (
                                     <span className="absolute top-2 left-2 px-2 py-0.5 text-[10px] uppercase font-bold bg-red-900/50 text-red-300 border border-red-700/50 rounded">
                                         Inactivo
                                     </span>
                                 )}
 
-                                {/* Imagen o icono */}
                                 <div className="w-20 h-20 mb-3 rounded-xl bg-slate-800/60 border border-slate-700 flex items-center justify-center overflow-hidden">
                                     {m.imagen ? (
                                         <img
@@ -192,27 +277,18 @@ export default function Index({ metodos }: Props) {
                                     )}
                                 </div>
 
-                                {/* Nombre */}
-                                <h3 className="font-bold text-slate-100 text-sm mb-1 leading-tight">
-                                    {m.nombre}
-                                </h3>
+                                <h3 className="font-bold text-slate-100 text-sm mb-1 leading-tight">{m.nombre}</h3>
 
-                                {/* Observaciones */}
                                 {m.observaciones && (
-                                    <p className="text-xs text-slate-500 line-clamp-2 min-h-[2rem]">
-                                        {m.observaciones}
-                                    </p>
+                                    <p className="text-xs text-slate-500 line-clamp-2 min-h-[2rem]">{m.observaciones}</p>
                                 )}
 
-                                {/* Acciones */}
                                 <div className="flex items-center space-x-1 mt-3">
                                     <button
                                         onClick={() => handleToggle(m)}
                                         title={m.activo ? 'Desactivar' : 'Activar'}
                                         className={`p-1.5 rounded-md transition-colors ${
-                                            m.activo
-                                                ? 'text-green-400 hover:bg-green-900/30'
-                                                : 'text-red-400 hover:bg-red-900/30'
+                                            m.activo ? 'text-green-400 hover:bg-green-900/30' : 'text-red-400 hover:bg-red-900/30'
                                         }`}
                                     >
                                         <Power className="w-3.5 h-3.5" />
@@ -256,6 +332,7 @@ export default function Index({ metodos }: Props) {
                         </label>
                         <input
                             type="text"
+                            autoFocus
                             value={data.nombre}
                             onChange={(e) => setData('nombre', e.target.value)}
                             placeholder="Ej: Zelle, Binance, Pago Móvil..."
@@ -272,8 +349,9 @@ export default function Index({ metodos }: Props) {
                             value={data.observaciones}
                             onChange={(e) => setData('observaciones', e.target.value)}
                             placeholder="Breve descripción (opcional)"
-                            className="w-full p-2.5 text-sm border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className={`w-full p-2.5 text-sm border rounded-md text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${errors.observaciones ? 'border-red-500' : 'border-slate-300'}`}
                         />
+                        {errors.observaciones && <p className="mt-1 text-xs text-red-600 font-semibold">{errors.observaciones}</p>}
                     </div>
 
                     {/* Icono */}
@@ -300,14 +378,16 @@ export default function Index({ metodos }: Props) {
 
                     {/* Imagen */}
                     <div>
-                        <label className="block text-slate-900 text-sm font-bold mb-1">Imagen (opcional)</label>
+                        <label className="block text-slate-900 text-sm font-bold mb-1">Imagen (opcional · máx. 2 MB)</label>
                         <input
+                            key={fileKey}
                             type="file"
-                            accept="image/*"
+                            accept="image/png,image/jpeg,image/webp"
                             onChange={handleFileChange}
                             className="block w-full text-xs text-slate-900 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500"
                         />
-                        {(previewUrl || editing?.imagen) && (
+
+                        {(previewUrl || (editing?.imagen && !data.quitar_imagen)) && (
                             <div className="mt-3 flex items-center space-x-3">
                                 <img
                                     src={previewUrl ?? `/storage/${editing?.imagen}`}
@@ -319,6 +399,19 @@ export default function Index({ metodos }: Props) {
                                 </span>
                             </div>
                         )}
+
+                        {editing?.imagen && !previewUrl && (
+                            <label className="mt-2 flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={data.quitar_imagen === 1}
+                                    onChange={(e) => setData('quitar_imagen', e.target.checked ? 1 : 0)}
+                                    className="w-3.5 h-3.5 accent-indigo-600"
+                                />
+                                Quitar la imagen actual (volverá a usar el icono)
+                            </label>
+                        )}
+
                         {errors.imagen && <p className="mt-1 text-xs text-red-600 font-semibold">{errors.imagen}</p>}
                     </div>
                 </div>

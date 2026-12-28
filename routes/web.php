@@ -68,10 +68,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/clientes', [ClienteController::class, 'store'])->name('clientes.store');
     });
     Route::prefix('metodo-pago')->name('metodoPago.')->group(function () {
-    Route::get('/',              [MetodoPagoController::class, 'index'])->name('index');
-    Route::post('/',             [MetodoPagoController::class, 'store'])->name('store');
-    Route::put('/{metodoPago}',  [MetodoPagoController::class, 'update'])->name('update');
-    Route::delete('/{metodoPago}', [MetodoPagoController::class, 'destroy'])->name('destroy');
+    Route::get('/',                            [MetodoPagoController::class, 'index'])->name('index');
+    Route::post('/',                           [MetodoPagoController::class, 'store'])->name('store');
+    Route::put('/{metodoPago}',                [MetodoPagoController::class, 'update'])->name('update');
+    Route::delete('/{metodoPago}',             [MetodoPagoController::class, 'destroy'])->name('destroy');
     Route::patch('/{metodoPago}/toggle-activo', [MetodoPagoController::class, 'toggleActivo'])->name('toggleActivo');
 });
     
