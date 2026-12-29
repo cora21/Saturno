@@ -78,8 +78,8 @@ export default function AppLayout({ children }: Props) {
                         >
                             Almacenes
                         </Link>
-                        <Link
-                            href="#"
+                         <Link
+                            href={route('proveedor.index')} 
                             className="px-2.5 py-1 rounded-md hover:bg-slate-800 hover:text-slate-200 transition-colors"
                         >
                             Proveedores
@@ -97,14 +97,6 @@ export default function AppLayout({ children }: Props) {
                         >
                             Categorías
                         </Link>
-
-                        <Link
-                            href={route('proveedor.index')} 
-                            className="px-2.5 py-1 rounded-md hover:bg-slate-800 hover:text-slate-200 transition-colors"
-                        >
-                            Proveedores
-                        </Link>
-
                         {/* 👇 DROPDOWN CONTABILIDAD */}
                         <NavDropdown
                             label="Contabilidad"

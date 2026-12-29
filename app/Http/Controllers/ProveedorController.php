@@ -68,21 +68,19 @@ class ProveedorController extends Controller
     }
 
     public function reorder(Request $request)
-    {
-        $data = $request->validate([
-            'items'      => 'required|array',
-            'items.*.id' => 'required|integer|exists:proveedores,id',
-            'items.*.orden' => 'required|integer',
-        ]);
+{
+    $data = $request->validate([
+        'items'         => 'required|array',
+        'items.*.id'    => 'required|integer|exists:proveedores,id',
+        'items.*.orden' => 'required|integer',
+    ]);
 
-        DB::transaction(function () use ($data) {
-            foreach ($data['items'] as $item) {
-                Proveedor::where('id', $item['id'])->update(['orden' => $item['orden']]);
-            }
-        });
-
-        return response()->json(['ok' => true]);
-    }
+    DB::transaction(function () use ($data) {
+        foreach ($data['items'] as $item) {
+            Proveedor::where('id', $item['id'])->update(['orden' => $item['orden']]);
+        }
+    });
+}
 
     public function bulkDelete(Request $request)
     {

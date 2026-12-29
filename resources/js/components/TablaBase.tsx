@@ -186,9 +186,14 @@ export default function TablaBase({
     const [items, setItems] = useState(data);
     const [searchTerm, setSearchTerm] = useState('');
     const [density, setDensity] = useState<Density>(defaultDensity);
-    const [hiddenColumns, setHiddenColumns] = useState<string[]>(
-        columns.filter((c) => c.hidden).map((c) => c.key)
-    );
+    const [hiddenColumns, setHiddenColumns] = useState<string[]>(() => {
+    try {
+        const saved = localStorage.getItem('tabla-hidden-columns');
+        return saved ? JSON.parse(saved) : columns.filter((c) => c.hidden).map((c) => c.key);
+    } catch {
+        return columns.filter((c) => c.hidden).map((c) => c.key);
+    }
+});
     const [sortConfig, setSortConfig] = useState<{ key: string; direction: SortDirection } | null>(null);
     const [selectedIds, setSelectedIds] = useState<Set<any>>(new Set());
     const [editingCell, setEditingCell] = useState<{ rowId: any; columnKey: string } | null>(null);
@@ -297,10 +302,14 @@ export default function TablaBase({
     };
 
     const toggleColumn = (key: string) => {
-        setHiddenColumns((prev) =>
-            prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
-        );
-    };
+    setHiddenColumns((prev) => {
+        const next = prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key];
+        try {
+            localStorage.setItem('tabla-hidden-columns', JSON.stringify(next));
+        } catch {}
+        return next;
+    });
+};
 
     const exportToCSV = () => {
         const headers = visibleColumns.map((c) => c.label);
@@ -364,7 +373,7 @@ export default function TablaBase({
     };
 
     return (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl shadow-sm overflow-hidden">
+        <div className="bg-slate-900 border border-slate-800 rounded-xl shadow-sm">
             
             {/* ENCABEZADO: Título + Controles */}
             <div className="p-4 border-b border-slate-800">
