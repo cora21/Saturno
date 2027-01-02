@@ -16,10 +16,12 @@ class Almacen extends Model
         'direccion',
         'observaciones',
         'activo',
+        'orden', // si lo agregaste antes
     ];
 
     protected $casts = [
         'activo' => 'boolean',
+        'orden'  => 'integer',
     ];
 
     public function productos()

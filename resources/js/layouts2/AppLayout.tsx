@@ -1,34 +1,50 @@
 import React, { useState } from 'react';
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import NavDropdown, { NavDropdownItem } from '@/components/NavDropdown';
+import FlashToaster from '@/components/FlashToaster';
 
 interface Props {
     children: React.ReactNode;
 }
 
+// Enlace del menú: se resalta cuando estás en esa sección
+function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
+    const { url } = usePage();
+    const origen = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
+    const path = new URL(href, origen).pathname;
+    const activo = url === path || url.startsWith(path + '/') || url.startsWith(path + '?');
+
+    return (
+        <Link
+            href={href}
+            className={`px-2.5 py-1 rounded-md transition-colors ${
+                activo ? 'bg-slate-800 text-slate-100' : 'hover:bg-slate-800 hover:text-slate-200'
+            }`}
+        >
+            {children}
+        </Link>
+    );
+}
+
 export default function AppLayout({ children }: Props) {
     const [isOpen, setIsOpen] = useState(false);
 
+    // ============ ENLACES DEL MENÚ ============
+    const enlaces = [
+        { label: 'Inicio',          href: '/principal' },
+        { label: 'Productos',       href: route('producto.index') },
+        { label: 'Almacenes',       href: route('almacen.index') },
+        { label: 'Proveedores',     href: route('proveedor.index') },
+        { label: 'Métodos de Pago', href: route('metodoPago.index') },
+        { label: 'Categorías',      href: route('categoria.index') },
+    ];
+
     // ============ ITEMS DEL DROPDOWN CONTABILIDAD ============
-    // debo buscar el componente NavDropdown.tsx cuando lo quiera utilizar y en la vista 
-    // debo crear este const contabilidadItems: NavDropdownItem[] = [{}] 
     const contabilidadItems: NavDropdownItem[] = [
-        {
-            label: 'Libro de Ventas',
-            href: '/contabilidad/libro-ventas',
-        },
-        {
-            label: 'Libro de Compras',
-            href: '/contabilidad/libro-compras',
-        },
-        {
-            label: 'Retención IVA',
-            href: '/contabilidad/retencion-iva',
-        },
-        {
-            label: 'Retención ISLR',
-            href: '/contabilidad/retencion-islr',
-        },
+        { label: 'Libro de Ventas',  href: '/contabilidad/libro-ventas' },
+        { label: 'Libro de Compras', href: '/contabilidad/libro-compras' },
+        { label: 'Retención IVA',    href: '/contabilidad/retencion-iva' },
+        { label: 'Retención ISLR',   href: '/contabilidad/retencion-islr' },
     ];
 
     return (
@@ -55,60 +71,26 @@ export default function AppLayout({ children }: Props) {
                             strokeLinecap="round"
                             strokeLinejoin="round"
                         >
-                            {/* Trazo vertical superior */}
                             <path d="M9 4v11" />
-                            {/* Trazo horizontal que cruza */}
                             <path d="M6.5 7.5h5.5" />
-                            {/* Arco / bucle inferior característico de Saturno */}
                             <path d="M9 11.5a4.2 4.2 0 1 1 5.8 3.9c-1.8.8-2.8 2.4-2.3 4.6" />
                         </svg>
                     </Link>
 
                     {/* Links del nav */}
                     <div className="hidden md:flex items-center space-x-0.5 font-semibold text-xs text-slate-400">
-                        <Link
-                            href="/principal"
-                            className="px-2.5 py-1 rounded-md hover:bg-slate-800 hover:text-slate-200 transition-colors"
-                        >
-                            Inicio
-                        </Link>
-                        <Link
-                            href={route('almacen.index')}
-                            className="px-2.5 py-1 rounded-md hover:bg-slate-800 hover:text-slate-200 transition-colors"
-                        >
-                            Almacenes
-                        </Link>
-                         <Link
-                            href={route('proveedor.index')} 
-                            className="px-2.5 py-1 rounded-md hover:bg-slate-800 hover:text-slate-200 transition-colors"
-                        >
-                            Proveedores
-                        </Link>
-                        <Link
-                            href={route('metodoPago.index')}
-                            className="px-2.5 py-1 rounded-md hover:bg-slate-800 hover:text-slate-200 transition-colors"
-                        >
-                            Métodos de Pago
-                        </Link>
+                        {enlaces.map(e => (
+                            <NavLink key={e.href} href={e.href}>{e.label}</NavLink>
+                        ))}
 
-                        <Link
-                            href={route('categoria.index')}
-                            className="px-2.5 py-1 rounded-md hover:bg-slate-800 hover:text-slate-200 transition-colors"
-                        >
-                            Categorías
-                        </Link>
                         {/* 👇 DROPDOWN CONTABILIDAD */}
                         <NavDropdown
                             label="Contabilidad"
                             items={contabilidadItems}
                             activePattern="/contabilidad"
                         />
-                        <Link
-                            href={route('configuracionGeneral.index')}
-                            className="px-2.5 py-1 rounded-md hover:bg-slate-800 hover:text-slate-200 transition-colors"
-                        >
-                            Configuración General
-                        </Link>
+
+                        <NavLink href={route('configuracionGeneral.index')}>Configuración General</NavLink>
                     </div>
                 </div>
 
@@ -165,6 +147,9 @@ export default function AppLayout({ children }: Props) {
             <main className="flex-1 w-full max-w-7xl mx-auto p-4">
                 {children}
             </main>
+
+            {/* Notificaciones (react-toastify): UNA sola vez, para todas las vistas */}
+            <FlashToaster />
         </div>
     );
 }

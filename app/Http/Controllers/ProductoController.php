@@ -2,304 +2,309 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Almacen;
 use App\Models\Categoria;
 use App\Models\Color;
-use App\Models\Proveedor;
 use App\Models\Producto;
-use App\Models\Imagen;
-use App\Models\TasasCambios;
-use Illuminate\Support\Facades\Storage;
+use App\Models\Proveedor;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
 
-class ProductoController extends Controller{
+class ProductoController extends Controller
+{
+    // ============================================================
+    // LISTADO PRINCIPAL
+    // ============================================================
+    public function index(Request $request)
+    {
+        $productos = Producto::with([
+                'categoria:id,nombre',
+                'proveedor:id,nombreProveedor',
+                'almacen:id,nombre',
+            ])
+            ->orderBy('orden')
+            ->orderBy('id')
+            ->get()
+            ->map(function ($p) {
+                return [
+                    'id'                        => $p->id,
+                    'nombreProducto'            => $p->nombreProducto,
+                    'marcaProducto'             => $p->marcaProducto,
+                    'modeloProducto'            => $p->modeloProducto,
+                    'descripcionProducto'       => $p->descripcionProducto,
+                    'categoria_id'              => $p->categoria_id,
+                    'categoria_nombre'          => $p->categoria?->nombre,
+                    'proveedor_id'              => $p->proveedor_id,
+                    'proveedor_nombre'          => $p->proveedor?->nombreProveedor,
+                    'almacen_id'                => $p->almacen_id,
+                    'almacen_nombre'            => $p->almacen?->nombre,
+                    'cantidadDisponibleProducto'=> $p->cantidadDisponibleProducto,
+                    'precioBaseProveedor'       => (float) $p->precioBaseProveedor,
+                    'precioUnitarioProducto'    => (float) $p->precioUnitarioProducto,
+                    'precioTotal'               => (float) $p->precioTotal,
+                    'totalDescontable'          => $p->totalDescontable,
+                    'activo'                    => $p->activo,
+                    'orden'                     => $p->orden,
+                ];
+            });
 
-
-    public function index(){
-        $tasas = TasasCambios::all();
-        $almacen = Almacen::all();
-        $categoria = Categoria::all();
-        $colores = Color::all();
-        $proveedor = Proveedor::all();
-        $producto = Producto::all();
-
-        $bajoInventario = $producto->some(function ($row) {
-            return ($row->totalDescontable / $row->cantidadDisponibleProducto) * 100 <= 10;
-        });
-        // buscando la tasa de cambio de ves a dolares
-        $vesBaseMoneda = DB::table('tasas_cambios')->where('id', 2)->value('baseMoneda');
-        $vesBaseMoneda = (int) $vesBaseMoneda;
-
-
-        $dolarBCV = DB::table('tasas_cambios')->where('id', 2)->value('valorMoneda');
-        $dolarBCV = number_format($dolarBCV, 2);
-        return view('layouts.producto.index', compact('almacen', 'categoria', 'colores','proveedor','producto', 'bajoInventario', 'tasas', 'vesBaseMoneda', 'dolarBCV'));
-    }
-
-    public function edit($id){
-        $producto = Producto::find($id);
-        $tasas = TasasCambios::all();
-        $almacen = Almacen::all();
-        $categoria = Categoria::all();
-        $colores = Color::all();
-        $proveedor = Proveedor::all();
-        return view('layouts.producto.edit', compact('producto', 'almacen', 'categoria', 'colores','proveedor', 'tasas'));
-    }
-
-    public function create(){
-        $almacen = Almacen::all();
-        $categoria = Categoria::all();
-        $colores = Color::all();
-        $proveedor = Proveedor::all();
-        return view('layouts.producto.index', compact('almacen', 'categoria', 'colores','proveedor'));
-    }
-
-    public function store(Request $request){
-        $validated = $request->validate([
-            'nombreProducto' => 'required|string',
-            'marcaProducto' => 'required|string|',
-            'modeloProducto' => 'nullable',
-            'descripcionProducto' => 'nullable',
-            'categoria_id' => 'required|exists:categorias,id',
-            'proveedor_id' => 'nullable',
-            'almacen_id' => 'required|exists:almacenes,id',
-            'cantidadDisponibleProducto' => 'required|integer|min:0',
-            'precioUnitarioProducto' => 'required|numeric|min:0',
-            'precioBaseProveedor' => 'required|numeric|min:0',
-            'precioTotal' => 'numeric',
-        ], [
-            'nombreProducto.required' => 'Este campo es obligatorio.',
-            'marcaProducto.required' => 'Este campo es obligatorio.',
-            'categoria_id.required' => 'Este campo es obligatorio.',
-            'proveedor_id.required' => 'Este campo es obligatorio.',
-            'almacen_id.required' => 'Este campo es obligatorio.',
-            'cantidadDisponibleProducto.required' => 'Este campo es obligatorio.',
-            'precioBaseProveedor.required' => 'Este campo es obligatorio.',
-            'cantidadDisponibleProducto.integer' => 'Este campo debe contener números.',
+        return Inertia::render('Productos/IndexProductos', [
+            'productos'   => $productos,
+            'categorias'  => Categoria::where('activo', true)->orderBy('nombre')->get(['id', 'nombre']),
+            'proveedores' => Proveedor::where('activo', true)->orderBy('nombreProveedor')->get(['id', 'nombreProveedor']),
+            'almacenes'   => Almacen::where('activo', true)->orderBy('nombre')->get(['id', 'nombre']),
+            'colores'     => Color::orderBy('nombreColor')->get(),
         ]);
+    }
 
-        // Crear el producto manualmente
-            $producto = new Producto();
-            $producto->nombreProducto = $validated['nombreProducto'];
-            $producto->marcaProducto = $validated['marcaProducto'];
-            $producto->modeloProducto = $validated['modeloProducto'];
-            $producto->descripcionProducto = $validated['descripcionProducto'];
-            $producto->categoria_id = $validated['categoria_id'];
-            $producto->proveedor_id = $validated['proveedor_id'];
-            $producto->almacen_id = $validated['almacen_id'];
-            $producto->cantidadDisponibleProducto = $validated['cantidadDisponibleProducto'];
-            $producto->precioBaseProveedor = $validated['precioBaseProveedor'];
-            // Asigna el valor de cantidadDisponibleProducto a totalDescontable
-            $producto->totalDescontable = $validated['cantidadDisponibleProducto'];  // Aquí lo asignamos
-            $producto->precioUnitarioProducto = $validated['precioUnitarioProducto'];
-            $producto->precioTotal = $validated['precioTotal'];
-            $producto->save(); // Guarda el producto en la base de datos
-            // Registrar la relación en la tabla intermedia `producto_almacen`
-            $producto->almacenes()->attach($validated['almacen_id'], [
-                'cantidad' => $validated['cantidadDisponibleProducto'], // Usar cantidadDisponibleProducto como valor en la relación
+    // ============================================================
+    // CREAR
+    // ============================================================
+    public function store(Request $request)
+    {
+        $data = $request->validate($this->rules(), $this->messages());
+
+        DB::transaction(function () use ($data) {
+            // Orden al final
+            $data['orden'] = (int) Producto::max('orden') + 1;
+            $data['activo'] = true;
+
+            // totalDescontable inicia igual a la cantidad disponible
+            $data['totalDescontable'] = $data['cantidadDisponibleProducto'];
+
+            // Si no mandan precioTotal, lo calculamos (cantidad * precio unitario)
+            if (empty($data['precioTotal'])) {
+                $data['precioTotal'] = round(
+                    (float) $data['cantidadDisponibleProducto'] * (float) $data['precioUnitarioProducto'],
+                    2
+                );
+            }
+
+            $producto = Producto::create($data);
+
+            // Relación con almacén (pivote producto_almacen)
+            $producto->almacenes()->attach($data['almacen_id'], [
+                'cantidad' => $data['cantidadDisponibleProducto'],
             ]);
-            // Redirigir al índice de productos con un mensaje de éxito
-            return redirect()->route('producto.index')->with('success', 'Producto creado exitosamente.');
+        });
+
+        return redirect()->route('producto.index')
+            ->with('success', 'Producto creado exitosamente.');
     }
 
-    public function update(Request $request, $id){
+    // ============================================================
+    // ACTUALIZAR
+    // ============================================================
+    public function update(Request $request, Producto $producto)
+    {
+        $data = $request->validate($this->rules($producto->id), $this->messages());
 
-        $validated = $request->validate([
-            'nombreProducto' => 'required|string',
-            'marcaProducto' => 'required|string',
-            'modeloProducto' => 'nullable',
-            'descripcionProducto' => 'nullable',
-            'categoria_id' => 'required|exists:categorias,id',
-            'proveedor_id' => 'nullable',
-            'almacen_id' => 'required|exists:almacenes,id',
-            'cantidadDisponibleProducto' => 'required|integer|min:0',
-            'precioUnitarioProducto' => 'required|numeric|min:0',
-            'precioBaseProveedor' => 'required|numeric|min:0',
-            'precioTotal' => 'nullable',
-        ], [
-            'nombreProducto.required' => 'Este campo es obligatorio.',
-            'marcaProducto.required' => 'Este campo es obligatorio.',
-            'categoria_id.required' => 'Este campo es obligatorio.',
-            'proveedor_id.required' => 'Este campo es obligatorio.',
-            'almacen_id.required' => 'Este campo es obligatorio.',
-            'precioBaseProveedor.required' => 'Este campo es obligatorio.',
-            'cantidadDisponibleProducto.required' => 'Este campo es obligatorio.',
-            'cantidadDisponibleProducto.integer' => 'Este campo debe contener números.',
-        ]);
+        DB::transaction(function () use ($data, $producto) {
+            // totalDescontable = cantidad disponible (como en tu lógica original)
+            $data['totalDescontable'] = $data['cantidadDisponibleProducto'];
 
-        // Buscar el producto existente
-        $producto = Producto::findOrFail($id);
+            if (empty($data['precioTotal'])) {
+                $data['precioTotal'] = round(
+                    (float) $data['cantidadDisponibleProducto'] * (float) $data['precioUnitarioProducto'],
+                    2
+                );
+            }
 
-        // Actualizar los campos del producto
-        $producto->nombreProducto = $validated['nombreProducto'];
-        $producto->marcaProducto = $validated['marcaProducto'];
-        $producto->modeloProducto = $validated['modeloProducto'];
-        $producto->descripcionProducto = $validated['descripcionProducto'];
-        $producto->categoria_id = $validated['categoria_id'];
-        $producto->proveedor_id = $validated['proveedor_id'];
-        $producto->almacen_id = $validated['almacen_id'];
-        $producto->cantidadDisponibleProducto = $validated['cantidadDisponibleProducto']; 
-        $producto->precioBaseProveedor = $validated['precioBaseProveedor'];
-        $producto->totalDescontable = $validated['cantidadDisponibleProducto']; // Actualizar totalDescontable
-        $producto->precioUnitarioProducto = $validated['precioUnitarioProducto'];
-        $producto->precioTotal = $validated['precioTotal'];
+            $producto->update($data);
 
-        // Guardar los cambios en la base de datos
+            // Sincronizar pivote: deja solo el almacén actual con su cantidad
+            $producto->almacenes()->sync([
+                $data['almacen_id'] => [
+                    'cantidad' => $data['cantidadDisponibleProducto'],
+                ],
+            ]);
+        });
+
+        return redirect()->route('producto.index')
+            ->with('success', 'Producto actualizado exitosamente.');
+    }
+
+    // ============================================================
+    // ELIMINAR PRODUCTO
+    // ============================================================
+    public function destroy(Producto $producto)
+    {
+        $nombre = $producto->nombreProducto;
+
+        // Borrar imágenes físicas si existen
+        foreach ($producto->imagenes as $img) {
+            $ruta = public_path($img->ruta);
+            if (file_exists($ruta)) {
+                @unlink($ruta);
+            }
+            $img->delete();
+        }
+
+        // Detach pivotes (aunque las FKs cascadeOnDelete lo harían, por seguridad)
+        $producto->almacenes()->detach();
+        $producto->colores()->detach();
+
+        $producto->delete();
+
+        return redirect()->route('producto.index')
+            ->with('success', "Producto «{$nombre}» eliminado.");
+    }
+
+    // ============================================================
+    // TOGGLE ACTIVO
+    // ============================================================
+    public function toggleActivo(Producto $producto)
+    {
+        $producto->activo = ! $producto->activo;
         $producto->save();
 
-        // Actualizar la relación en la tabla intermedia `producto_almacen`
-        $producto->almacenes()->sync([
-            $validated['almacen_id'] => [
-                'cantidad' => $validated['cantidadDisponibleProducto'], // Actualizar cantidad en la relación
-            ],
+        return redirect()->route('producto.index')->with(
+            'success',
+            $producto->activo ? 'Producto activado.' : 'Producto desactivado.'
+        );
+    }
+
+    // ============================================================
+    // REORDENAR (drag & drop)
+    // ============================================================
+    public function reorder(Request $request)
+    {
+        $data = $request->validate([
+            'items'         => 'required|array',
+            'items.*.id'    => 'required|integer|exists:productos,id',
+            'items.*.orden' => 'required|integer',
         ]);
-        // Redirigir al índice de productos con un mensaje de éxito
-        return redirect()->route('producto.index')->with('success', 'Producto actualizado exitosamente.');
+
+        DB::transaction(function () use ($data) {
+            foreach ($data['items'] as $item) {
+                Producto::where('id', $item['id'])->update(['orden' => $item['orden']]);
+            }
+        });
+
+        // Sin flash para no mostrar mensaje (como pediste en Proveedores)
+        return redirect()->route('producto.index');
     }
 
-    public function show($id){
-        $almacen = Almacen::find($id);
-        $categoria = Categoria::all();
-        $colores = Color::all();
-        $proveedor = Proveedor::all();
-        $producto = Producto::find($id);
-        $vesBaseMoneda = DB::table('tasas_cambios')->where('id', 2)->value('baseMoneda');
-        $vesBaseMoneda = (int) $vesBaseMoneda;
+    // ============================================================
+    // BULK DELETE
+    // ============================================================
+    public function bulkDelete(Request $request)
+    {
+        $data = $request->validate([
+            'ids'   => 'required|array',
+            'ids.*' => 'integer|exists:productos,id',
+        ]);
 
+        Producto::whereIn('id', $data['ids'])->get()->each->delete();
 
-        $dolarBCV = DB::table('tasas_cambios')->where('id', 2)->value('valorMoneda');
-        $dolarBCV = number_format($dolarBCV, 2);
-        return view('layouts.producto.show', compact('almacen', 'categoria', 'colores','proveedor','producto', 'vesBaseMoneda', 'dolarBCV'));
+        return redirect()->route('producto.index')
+            ->with('success', 'Productos eliminados.');
     }
 
-        public function colores($id){
-            $producto = Producto::with('colores')->find($id);
-            $totalUnidadesConColor = $producto->colores->sum('pivot.unidadesDisponibleProducto');
+    // ============================================================
+    // SUB-VISTAS: COLORES E IMÁGENES (para después)
+    // ============================================================
+    public function colores(Producto $producto)
+    {
+        $producto->load('colores', 'categoria:id,nombre', 'proveedor:id,nombreProveedor', 'almacen:id,nombre');
 
-            $almacen = Almacen::all();
-            $categoria = Categoria::all();
-            $colores = Color::all();
-            $proveedor = Proveedor::all();
-            // Pasar la suma de unidades a la vista
-            return view('layouts.producto.colores', compact('almacen', 'categoria', 'colores', 'proveedor', 'producto', 'totalUnidadesConColor'));
+        return Inertia::render('Productos/ColoresProducto', [
+            'producto' => $producto,
+            'colores'  => Color::orderBy('nombreColor')->get(),
+        ]);
     }
 
-    public function guardarColores(Request $request, $id){
-        // Validar los datos enviados desde el formulario
+    public function guardarColores(Request $request, Producto $producto)
+    {
         $validated = $request->validate([
-            'color_id' => 'required|array', // color_id debe ser un array
-            'color_id.*' => 'required|integer|exists:colores,id', // Cada elemento debe ser un entero válido y existir en la tabla colores
-            'unidadesDisponibleProducto' => 'required|array', // unidadesDisponibleProducto debe ser un array
-            'unidadesDisponibleProducto.*' => 'required|integer|min:1', // Cada cantidad debe ser un entero válido y al menos 1
+            'color_id'                     => 'required|array',
+            'color_id.*'                   => 'required|integer|exists:colores,id',
+            'unidadesDisponibleProducto'   => 'required|array',
+            'unidadesDisponibleProducto.*' => 'required|integer|min:1',
         ], [
-            'color_id.required' => 'Debes seleccionar al menos un color.',
-            'color_id.*.required' => 'Debes seleccionar un color válido para cada entrada.',
-            'color_id.*.integer' => 'El color seleccionado no es válido.',
-            'color_id.*.exists' => 'El color seleccionado no existe en la base de datos.',
+            'color_id.required'                   => 'Debes seleccionar al menos un color.',
             'unidadesDisponibleProducto.required' => 'Debe contener por lo menos un producto.',
-            'unidadesDisponibleProducto.*.integer' => 'Debe contener por lo menos un producto.',
-            'unidadesDisponibleProducto.*.min' => 'Cada unidad debe ser al menos 1.',
+            'unidadesDisponibleProducto.*.min'    => 'Cada unidad debe ser al menos 1.',
         ]);
-        // Buscar el producto al que se le asignarán los colores
-        $producto = Producto::findOrFail($id);
 
-        // Preparar los datos para la tabla intermedia
-        $colores = $request->input('color_id'); // Array de IDs de colores
-        $cantidades = $request->input('unidadesDisponibleProducto'); // Array de cantidades
         $data = [];
-        foreach ($colores as $index => $colorId) {
-            // Asegurarnos de que la cantidad corresponde al índice del color
-            $data[$colorId] = ['unidadesDisponibleProducto' => $cantidades[$index]];
+        foreach ($validated['color_id'] as $i => $colorId) {
+            $data[$colorId] = ['unidadesDisponibleProducto' => $validated['unidadesDisponibleProducto'][$i]];
         }
-        // Guardar en la tabla intermedia
+
         $producto->colores()->syncWithoutDetaching($data);
 
-        // Redirigir con un mensaje de éxito
-        return redirect()->route('producto.colores', $id)->with('success', 'Colores asignados correctamente al producto.');
+        return redirect()->route('producto.colores', $producto->id)
+            ->with('success', 'Colores asignados correctamente.');
     }
 
-    public function imagenes($id) {
-        $almacen = Almacen::all();
-        $categoria = Categoria::all();
-        $colores = Color::all();
-        $proveedor = Proveedor::all();
-        //$imagen = Imagen::all();
-        $producto = Producto::find($id);
+    public function imagenes(Producto $producto)
+    {
+        $producto->load('imagenes');
 
-        // Contar cuántos registros hay en la tabla imagenes con el mismo producto_id
-        $cantidadImagenes = Imagen::where('producto_id', $id)->count(); // Asegúrate de que 'id_producto' sea el nombre correcto de la columna
-
-        return view('layouts.producto.imagenes', compact('almacen', 'categoria', 'colores', 'proveedor', 'producto', 'cantidadImagenes'));
+        return Inertia::render('Productos/ImagenesProducto', [
+            'producto' => $producto,
+        ]);
     }
 
-    public function guardarImagenes(Request $request, $id){
-        // Validar que se han subido imágenes (puedes personalizar los mensajes si deseas)
+    public function guardarImagenes(Request $request, Producto $producto)
+    {
         $request->validate([
-            'ruta.*' => 'image', // Verifica que cada archivo sea una imagen válida
+            'ruta.*' => 'image|max:4096',
         ], [
             'ruta.*.image' => 'Cada archivo debe ser una imagen válida.',
         ]);
-        // Verificar si el producto existe
-        $producto = Producto::findOrFail($id);
-        // Verificar si se subieron imágenes
+
         if ($request->hasFile('ruta')) {
             foreach ($request->file('ruta') as $file) {
-                // Subir cada imagen a la carpeta storage/app/public/imagenes
                 $path = $file->store('public/imagenes');
+                $url  = Storage::url($path);
 
-                // Obtener la URL accesible públicamente
-                $url = Storage::url($path);
-
-                // Crear un nuevo registro en la tabla imágenes
-                Imagen::create([
-                    'producto_id' => $producto->id,
+                $producto->imagenes()->create([
                     'ruta' => $url,
                 ]);
             }
         }
-        // Redirigir con un mensaje de éxito
-        return redirect()->route('producto.imagenes', $id)->with('success', 'Imágenes registradas exitosamente.');
+
+        return redirect()->route('producto.imagenes', $producto->id)
+            ->with('success', 'Imágenes registradas.');
     }
 
-    public function buscar(Request $request){
-        $termino = $request->get('q', '');
-
-        // Buscar productos por nombre y categoría
-        $productos = Producto::with(['categoria', 'colores'])
-            ->where('nombreProducto', 'like', '%' . $termino . '%')
-            ->orWhereHas('categoria', function ($query) use ($termino) {
-                $query->where('nombre', 'like', '%' . $termino . '%');
-            })
-            ->get();
-
-        return response()->json($productos);
+    // ============================================================
+    // VALIDACIONES COMUNES
+    // ============================================================
+    private function rules(?int $ignoreId = null): array
+    {
+        return [
+            'nombreProducto'             => 'required|string|max:255',
+            'marcaProducto'              => 'required|string|max:255',
+            'modeloProducto'             => 'nullable|string|max:255',
+            'descripcionProducto'        => 'nullable|string|max:2000',
+            'categoria_id'               => 'required|integer|exists:categorias,id',
+            'proveedor_id'               => 'nullable|integer|exists:proveedores,id',
+            'almacen_id'                 => 'required|integer|exists:almacenes,id',
+            'cantidadDisponibleProducto' => 'required|integer|min:0',
+            'precioBaseProveedor'        => 'required|numeric|min:0',
+            'precioUnitarioProducto'     => 'required|numeric|min:0',
+            'precioTotal'                => 'nullable|numeric|min:0',
+        ];
     }
 
-    public function destroy($id){
-    // Encuentra la imagen por ID
-    $imagen = Imagen::findOrFail($id);
-    // Elimina el archivo físico de la imagen si existe
-    if (file_exists(public_path($imagen->ruta))) {
-        unlink(public_path($imagen->ruta));
+    private function messages(): array
+    {
+        return [
+            'nombreProducto.required'             => 'El nombre es obligatorio.',
+            'marcaProducto.required'              => 'La marca es obligatoria.',
+            'categoria_id.required'               => 'La categoría es obligatoria.',
+            'categoria_id.exists'                 => 'La categoría seleccionada no existe.',
+            'almacen_id.required'                 => 'El almacén es obligatorio.',
+            'almacen_id.exists'                   => 'El almacén seleccionado no existe.',
+            'cantidadDisponibleProducto.required' => 'La cantidad disponible es obligatoria.',
+            'cantidadDisponibleProducto.integer'  => 'La cantidad debe ser un número entero.',
+            'precioBaseProveedor.required'        => 'El precio base es obligatorio.',
+            'precioUnitarioProducto.required'     => 'El precio unitario es obligatorio.',
+        ];
     }
-    // Elimina la imagen de la base de datos
-    $imagen->delete();
-    return response()->json(['success' => 'Imagen eliminada correctamente.']);
-}
-
-public function destroycolores($id)
-{
-    $color = Color::find($id);
-    if ($color) {
-        $color->delete();
-        return response()->json(['success' => 'Color eliminado correctamente.']);
-    }
-    return response()->json(['error' => 'Color no encontrado.'], 404);
-}
-
-
-
-
-
 }

@@ -17,7 +17,6 @@ class Proveedor extends Model
         'emailProveedor',
         'rif_cedula',
         'direccionProveedor',
-        'nacionalidad',
         'orden',
         'activo',
     ];

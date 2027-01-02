@@ -1,9 +1,10 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import { Head, usePage, router, useForm, type PageProps } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
+import { toast } from 'react-toastify';
 import AppLayout from '@/layouts2/AppLayout';
 import ModalBase from '@/components/ModalBase';
 import TablaBase, { Column } from '@/components/TablaBase';
-import { Pencil, Trash2, Loader2, Truck } from 'lucide-react';
+import { Pencil, Trash2, Loader2, Truck, Building2, Phone, Mail, MapPin, Check, Lightbulb } from 'lucide-react';
 
 // ============ TIPOS ============
 interface Proveedor {
@@ -22,10 +23,6 @@ interface Props {
     proveedores: Proveedor[];
 }
 
-interface FlashProps extends PageProps {
-    flash?: { success?: string; error?: string };
-}
-
 // ============ DOCUMENTO DE IDENTIDAD ============
 interface TipoDoc {
     value: string;
@@ -36,9 +33,9 @@ interface TipoDoc {
 }
 
 const TIPOS_DOC: TipoDoc[] = [
-    { value: 'J', label: 'J - Jurídico',  hint: 'Si es una empresa ingrese RIF: 8 dígitos y el verificador.', placeholder: '12345678-9', nacionalidad: 'Venezolano' },
-    { value: 'G', label: 'G - Gobierno',  hint: 'RIF de ente gubernamental: 8 dígitos y el verificador.',     placeholder: '12345678-9', nacionalidad: 'Venezolano' },
-    { value: 'C', label: 'C - Comunal',   hint: 'RIF de consejo comunal: 8 dígitos y el verificador.',        placeholder: '12345678-9', nacionalidad: 'Venezolano' },
+    { value: 'J', label: 'J - Jurídico',   hint: 'Si es una empresa ingrese RIF: 8 dígitos y el verificador.', placeholder: '12345678-9', nacionalidad: 'Venezolano' },
+    { value: 'G', label: 'G - Gobierno',   hint: 'RIF de ente gubernamental: 8 dígitos y el verificador.',     placeholder: '12345678-9', nacionalidad: 'Venezolano' },
+    { value: 'C', label: 'C - Comunal',    hint: 'RIF de consejo comunal: 8 dígitos y el verificador.',        placeholder: '12345678-9', nacionalidad: 'Venezolano' },
     { value: 'V', label: 'V - Venezolano', hint: 'Cédula de venezolano: de 6 a 8 dígitos.',                    placeholder: '12345678',   nacionalidad: 'Venezolano' },
     { value: 'E', label: 'E - Extranjero', hint: 'Cédula de extranjero: de 6 a 8 dígitos.',                    placeholder: '12345678',   nacionalidad: 'Extranjero' },
     { value: 'P', label: 'P - Pasaporte',  hint: 'Pasaporte: letras y números, de 5 a 12 caracteres.',         placeholder: 'AB123456',   nacionalidad: 'Extranjero' },
@@ -79,10 +76,17 @@ const validarTelefono = (tel: string): string | null => {
     return null;
 };
 
+const validarEmail = (email: string): string | null =>
+    !email.trim() || /^\S+@\S+\.\S+$/.test(email.trim()) ? null : 'Ingresa un correo válido (ej. proveedor@ejemplo.com).';
+
+const MAX_DIR = 255;
+
 // ============ PIEZAS DE FORMULARIO ============
 const inputCls = (hasError?: boolean) =>
-    `w-full p-2.5 text-sm border rounded-md text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-        hasError ? 'border-red-500' : 'border-slate-300'
+    `w-full p-2 text-sm rounded-lg border bg-white text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
+        hasError
+            ? 'border-red-500 focus:ring-red-500/30'
+            : 'border-slate-300 hover:border-slate-400 focus:border-indigo-500 focus:ring-indigo-500/30'
     }`;
 
 function Campo({ label, required, error, hint, className = '', htmlFor, children }: {
@@ -90,7 +94,7 @@ function Campo({ label, required, error, hint, className = '', htmlFor, children
 }) {
     return (
         <div className={className}>
-            <label htmlFor={htmlFor} className="block text-slate-900 text-sm font-bold mb-1">
+            <label htmlFor={htmlFor} className="block text-slate-800 text-[13px] font-semibold mb-1">
                 {label} {required && <span className="text-red-500">*</span>}
             </label>
             {children}
@@ -99,6 +103,18 @@ function Campo({ label, required, error, hint, className = '', htmlFor, children
             ) : hint ? (
                 <p className="mt-1 text-[11px] text-slate-500">{hint}</p>
             ) : null}
+        </div>
+    );
+}
+
+// Input con un ícono adentro, a la izquierda
+function ConIcono({ icon: Icon, arriba, children }: {
+    icon: React.ComponentType<{ className?: string }>; arriba?: boolean; children: React.ReactNode;
+}) {
+    return (
+        <div className="relative">
+            <Icon className={`w-4 h-4 text-slate-400 absolute left-3 pointer-events-none ${arriba ? 'top-3' : 'top-1/2 -translate-y-1/2'}`} />
+            {children}
         </div>
     );
 }
@@ -141,8 +157,11 @@ function EstadoToggle({ proveedorId, activo }: { proveedorId: number; activo: bo
 
 // ============ COMPONENTE PRINCIPAL ============
 export default function IndexProveedor({ proveedores }: Props) {
-    const { flash } = usePage<FlashProps>().props;
-    const [showFlash, setShowFlash] = useState(true);
+    // Ayudas bajo cada campo: se pueden ocultar y la preferencia se recuerda
+    const [ayudas, setAyudas] = useState<boolean>(() => {
+        try { return window.localStorage.getItem('proveedor.ayudas') !== '0'; } catch { return true; }
+    });
+    const h = (texto: string) => (ayudas ? texto : undefined);
 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editing, setEditing] = useState<Proveedor | null>(null);
@@ -166,13 +185,10 @@ export default function IndexProveedor({ proveedores }: Props) {
         nacionalidad: '',
     });
 
-    // Errores locales del front (validaciones del navegador)
+    // Errores del navegador + errores del servidor
     const [localErrors, setLocalErrors] = useState<Partial<Record<keyof typeof data, string>>>({});
-
-    // Helper: combinamos errores del servidor + locales
     const err = (field: keyof typeof data) => localErrors[field] ?? errors[field];
 
-    // Limpiar error local de un campo específico
     const clearLocal = (field: keyof typeof data) => {
         if (localErrors[field]) {
             setLocalErrors(prev => {
@@ -184,12 +200,8 @@ export default function IndexProveedor({ proveedores }: Props) {
     };
 
     useEffect(() => {
-        if (flash?.success || flash?.error) {
-            setShowFlash(true);
-            const t = setTimeout(() => setShowFlash(false), 5000);
-            return () => clearTimeout(t);
-        }
-    }, [flash]);
+        try { window.localStorage.setItem('proveedor.ayudas', ayudas ? '1' : '0'); } catch { /* sin storage */ }
+    }, [ayudas]);
 
     // ============ DOCUMENTO ============
     const aplicarDoc = (tipo: string, num: string) => {
@@ -201,9 +213,10 @@ export default function IndexProveedor({ proveedores }: Props) {
         if (errors.rif_cedula) clearErrors('rif_cedula');
     };
 
+    // La nacionalidad se deduce del tipo de documento (ya no hay campo visible)
     const cambiarTipoDoc = (tipo: string) => {
         aplicarDoc(tipo, docNum);
-        if (!data.nacionalidad) setData('nacionalidad', tipoDoc(tipo).nacionalidad);
+        setData('nacionalidad', tipoDoc(tipo).nacionalidad);
     };
 
     // ============ HANDLERS ============
@@ -214,6 +227,7 @@ export default function IndexProveedor({ proveedores }: Props) {
         setLocalErrors({});
         setDocTipo('J');
         setDocNum('');
+        setData('nacionalidad', tipoDoc('J').nacionalidad);
         setIsModalOpen(true);
     };
 
@@ -230,7 +244,7 @@ export default function IndexProveedor({ proveedores }: Props) {
             emailProveedor:     p.emailProveedor ?? '',
             rif_cedula:         num ? `${tipo}-${num}` : '',
             direccionProveedor: p.direccionProveedor ?? '',
-            nacionalidad:       p.nacionalidad ?? '',
+            nacionalidad:       p.nacionalidad ?? tipoDoc(tipo).nacionalidad,
         });
         setIsModalOpen(true);
     }, [setData, clearErrors]);
@@ -249,18 +263,17 @@ export default function IndexProveedor({ proveedores }: Props) {
         e?.preventDefault();
         if (processing) return;
 
-        setLocalErrors({});
-
+        const nuevos: Partial<Record<keyof typeof data, string>> = {};
+        if (!data.nombreProveedor.trim()) nuevos.nombreProveedor = 'El nombre es obligatorio.';
         const errDoc = validarDoc(docTipo, docNum);
+        if (errDoc) nuevos.rif_cedula = errDoc;
         const errTel = validarTelefono(data.telefonoProveedor);
+        if (errTel) nuevos.telefonoProveedor = errTel;
+        const errMail = validarEmail(data.emailProveedor);
+        if (errMail) nuevos.emailProveedor = errMail;
 
-        if (errDoc || errTel) {
-            setLocalErrors({
-                ...(errDoc ? { rif_cedula: errDoc } : {}),
-                ...(errTel ? { telefonoProveedor: errTel } : {}),
-            });
-            return;
-        }
+        setLocalErrors(nuevos);
+        if (Object.keys(nuevos).length) return;
 
         const options = { preserveScroll: true, onSuccess: () => closeModal() };
         if (editing) put(route('proveedor.update', editing.id), options);
@@ -273,42 +286,54 @@ export default function IndexProveedor({ proveedores }: Props) {
     }, []);
 
     const handleReorder = useCallback((newData: Proveedor[]) => {
-        const items = newData.map((item, index) => ({
-            id: item.id,
-            orden: index + 1,
-        }));
-        router.post(route('proveedor.reorder'), { items }, {
-            preserveScroll: true,
-            preserveState: true,
-        });
+        const items = newData.map((item, index) => ({ id: item.id, orden: index + 1 }));
+        router.post(route('proveedor.reorder'), { items }, { preserveScroll: true, preserveState: true });
     }, []);
 
+    // Edición directa en la tabla: se manda el proveedor COMPLETO con el campo cambiado.
+    // (Antes iba solo el campo, y el servidor rechazaba por faltar los obligatorios.)
     const handleCellEdit = useCallback((rowId: number, key: string, newValue: unknown) => {
-        let valor = newValue as string;
+        const row = proveedores.find(p => p.id === rowId);
+        if (!row) return;
 
+        let valor = typeof newValue === 'string' ? newValue.trim() : (newValue as string);
+
+        if (key === 'nombreProveedor' && !valor) { toast.error('El nombre no puede quedar vacío.'); return; }
         if (key === 'rif_cedula') {
             const { tipo, num } = parseDoc(String(newValue ?? ''));
-            const err = validarDoc(tipo, num);
-            if (err) { alert(err); return; }
+            const e = validarDoc(tipo, num);
+            if (e) { toast.error(e); return; }
             valor = `${tipo}-${num}`;
         }
         if (key === 'telefonoProveedor') {
-            const err = validarTelefono(String(newValue ?? ''));
-            if (err) { alert(err); return; }
+            const e = validarTelefono(String(newValue ?? ''));
+            if (e) { toast.error(e); return; }
+        }
+        if (key === 'emailProveedor') {
+            const e = validarEmail(String(newValue ?? ''));
+            if (e) { toast.error(e); return; }
         }
 
         router.put(
             route('proveedor.update', rowId),
-            { [key]: valor },
+            {
+                nombreProveedor:    row.nombreProveedor,
+                telefonoProveedor:  row.telefonoProveedor,
+                emailProveedor:     row.emailProveedor ?? '',
+                rif_cedula:         row.rif_cedula,
+                direccionProveedor: row.direccionProveedor ?? '',
+                nacionalidad:       row.nacionalidad ?? '',
+                [key]: valor,
+            },
             {
                 preserveScroll: true,
                 preserveState: true,
                 onError: (errs: Record<string, string>) => {
-                    alert(Object.values(errs).flat().join('\n'));
+                    toast.error(Object.values(errs).flat().join('\n'));
                 },
             }
         );
-    }, []);
+    }, [proveedores]);
 
     // ============ COLUMNAS ============
     const columns: Column[] = useMemo(
@@ -345,9 +370,7 @@ export default function IndexProveedor({ proveedores }: Props) {
                 sortable: true,
                 filterable: true,
                 width: 'w-36',
-                render: (value) => (
-                    <span className="font-mono text-slate-300">{value || '-'}</span>
-                ),
+                render: (value) => <span className="font-mono text-slate-300">{value || '-'}</span>,
             },
             {
                 key: 'telefonoProveedor',
@@ -443,26 +466,12 @@ export default function IndexProveedor({ proveedores }: Props) {
     );
 
     const tipoActual = tipoDoc(docTipo);
-    const nacionalidades = ['Venezolano', 'Extranjero'];
-    if (data.nacionalidad && !nacionalidades.includes(data.nacionalidad)) nacionalidades.push(data.nacionalidad);
+    const docValido = !!docNum && !validarDoc(docTipo, docNum);
 
     // ============ RENDER ============
     return (
         <AppLayout>
             <Head title="Proveedores" />
-
-            {showFlash && flash?.success && (
-                <div className="mb-4 p-4 bg-green-900/50 border border-green-700 rounded-lg text-green-200 flex items-center justify-between">
-                    <span>{flash.success}</span>
-                    <button onClick={() => setShowFlash(false)} className="text-green-400 hover:text-green-200 text-xl leading-none">×</button>
-                </div>
-            )}
-            {showFlash && flash?.error && (
-                <div className="mb-4 p-4 bg-red-900/50 border border-red-700 rounded-lg text-red-200 flex items-center justify-between">
-                    <span>{flash.error}</span>
-                    <button onClick={() => setShowFlash(false)} className="text-red-400 hover:text-red-200 text-xl leading-none">×</button>
-                </div>
-            )}
 
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-sm flex justify-between items-center mb-6">
                 <div>
@@ -507,122 +516,160 @@ export default function IndexProveedor({ proveedores }: Props) {
                 submitLabel={processing ? 'Guardando...' : editing ? 'Actualizar' : 'Registrar Proveedor'}
                 onSubmit={handleSubmit}
             >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-5">
-                    <Campo
-                        label="Nombre de la empresa:"
-                        required
-                        htmlFor="prov-nombre"
-                        error={err('nombreProveedor')}
-                        hint="Razón social o nombre comercial, tal como aparece en sus facturas."
-                        className="md:col-span-2"
-                    >
-                        <input
-                            id="prov-nombre"
-                            type="text"
-                            autoFocus
-                            value={data.nombreProveedor}
-                            onChange={(e) => {
-                                setData('nombreProveedor', e.target.value);
-                                clearLocal('nombreProveedor');
-                            }}
-                            placeholder="Ej: Distribuidora El Sol, C.A."
-                            className={inputCls(!!err('nombreProveedor'))}
-                        />
-                    </Campo>
-
-                    <Campo
-                        label="Documento de identidad:"
-                        required
-                        htmlFor="prov-doc"
-                        error={err('rif_cedula')}
-                        hint={tipoActual.hint}
-                    >
-                        <div
-                            className={`flex rounded-md border bg-white focus-within:ring-2 focus-within:ring-indigo-500 ${
-                                err('rif_cedula') ? 'border-red-500' : 'border-slate-300'
+                <div className="space-y-2">
+                    {/* Interruptor de ayudas: azul = visibles, gris = ocultas */}
+                    <div className="flex justify-end">
+                        <button
+                            type="button"
+                            onClick={() => setAyudas(a => !a)}
+                            aria-pressed={ayudas}
+                            title={ayudas ? 'Ocultar las ayudas bajo cada campo' : 'Mostrar las ayudas bajo cada campo'}
+                            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
+                                ayudas
+                                    ? 'text-blue-600 bg-blue-50 border-blue-200 hover:bg-blue-100'
+                                    : 'text-slate-400 bg-white border-slate-200 hover:text-slate-600'
                             }`}
                         >
-                            <select
-                                value={docTipo}
-                                onChange={(e) => cambiarTipoDoc(e.target.value)}
-                                title="Tipo de documento"
-                                className="w-[8.5rem] shrink-0 bg-slate-50 border-0 border-r border-slate-300 rounded-l-md px-2 text-sm text-slate-900 focus:outline-none focus:ring-0 cursor-pointer"
+                            <Lightbulb className={`w-3.5 h-3.5 ${ayudas ? 'fill-blue-200' : ''}`} />
+                            Ayudas
+                        </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-x-3 gap-y-3">
+                        {/* Fila 1: nombre */}
+                        <Campo
+                            label="Nombre de la empresa:"
+                            required
+                            htmlFor="prov-nombre"
+                            error={err('nombreProveedor')}
+                            hint={h('Razón social o nombre comercial, como aparece en sus facturas.')}
+                            className="md:col-span-5"
+                        >
+                            <ConIcono icon={Building2}>
+                                <input
+                                    id="prov-nombre"
+                                    type="text"
+                                    autoFocus
+                                    value={data.nombreProveedor}
+                                    onChange={(e) => {
+                                        setData('nombreProveedor', e.target.value);
+                                        clearLocal('nombreProveedor');
+                                    }}
+                                    placeholder="Ej: Distribuidora El Sol, C.A."
+                                    className={`${inputCls(!!err('nombreProveedor'))} pl-9`}
+                                />
+                            </ConIcono>
+                        </Campo>
+
+                        {/* Fila 2: documento + teléfono */}
+                        <Campo
+                            label="Documento de identidad:"
+                            required
+                            htmlFor="prov-doc"
+                            error={err('rif_cedula')}
+                            hint={h(tipoActual.hint)}
+                            className="md:col-span-3"
+                        >
+                            <div
+                                className={`flex rounded-lg border bg-white transition-colors focus-within:ring-2 ${
+                                    err('rif_cedula')
+                                        ? 'border-red-500 focus-within:ring-red-500/30'
+                                        : 'border-slate-300 hover:border-slate-400 focus-within:border-indigo-500 focus-within:ring-indigo-500/30'
+                                }`}
                             >
-                                {TIPOS_DOC.map(t => (
-                                    <option key={t.value} value={t.value}>{t.label}</option>
-                                ))}
-                            </select>
-                            <input
-                                id="prov-doc"
-                                type="text"
-                                inputMode={docTipo === 'P' ? 'text' : 'numeric'}
-                                value={docNum}
-                                onChange={(e) => aplicarDoc(docTipo, e.target.value)}
-                                placeholder={tipoActual.placeholder}
-                                className="flex-1 min-w-0 p-2.5 text-sm text-slate-900 bg-transparent rounded-r-md focus:outline-none font-mono"
-                            />
-                        </div>
-                    </Campo>
+                                <select
+                                    value={docTipo}
+                                    onChange={(e) => cambiarTipoDoc(e.target.value)}
+                                    title="Tipo de documento"
+                                    className="w-[7.75rem] shrink-0 bg-slate-50 border-0 border-r border-slate-300 rounded-l-lg pl-2 pr-1 py-2 text-[13px] font-medium text-slate-800 focus:outline-none focus:ring-0 cursor-pointer"
+                                >
+                                    {TIPOS_DOC.map(t => (
+                                        <option key={t.value} value={t.value}>{t.label}</option>
+                                    ))}
+                                </select>
+                                <input
+                                    id="prov-doc"
+                                    type="text"
+                                    inputMode={docTipo === 'P' ? 'text' : 'numeric'}
+                                    value={docNum}
+                                    onChange={(e) => aplicarDoc(docTipo, e.target.value)}
+                                    placeholder={tipoActual.placeholder}
+                                    className="flex-1 min-w-0 px-2.5 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 bg-transparent focus:outline-none font-mono"
+                                />
+                                {docValido && <Check className="w-4 h-4 text-green-600 mr-2.5 self-center shrink-0" />}
+                            </div>
+                        </Campo>
 
-                    <Campo
-                        label="Número Telf.:"
-                        required
-                        htmlFor="prov-tel"
-                        error={err('telefonoProveedor')}
-                        hint="Ej: 0412-1234567. Puedes incluir el código de país (+58)."
-                    >
-                        <input
-                            id="prov-tel"
-                            type="tel"
-                            value={data.telefonoProveedor}
-                            onChange={(e) => {
-                                setData('telefonoProveedor', e.target.value.replace(/[^\d+\-\s()]/g, ''));
-                                clearLocal('telefonoProveedor');
-                                if (errors.telefonoProveedor) clearErrors('telefonoProveedor');
-                            }}
-                            placeholder="0412-1234567"
-                            className={inputCls(!!err('telefonoProveedor'))}
-                        />
-                    </Campo>
+                        <Campo
+                            label="Número Telf.:"
+                            required
+                            htmlFor="prov-tel"
+                            error={err('telefonoProveedor')}
+                            hint={h('Ej: 0412-1234567 (admite +58).')}
+                            className="md:col-span-2"
+                        >
+                            <ConIcono icon={Phone}>
+                                <input
+                                    id="prov-tel"
+                                    type="tel"
+                                    value={data.telefonoProveedor}
+                                    onChange={(e) => {
+                                        setData('telefonoProveedor', e.target.value.replace(/[^\d+\-\s()]/g, ''));
+                                        clearLocal('telefonoProveedor');
+                                        if (errors.telefonoProveedor) clearErrors('telefonoProveedor');
+                                    }}
+                                    placeholder="0412-1234567"
+                                    className={`${inputCls(!!err('telefonoProveedor'))} pl-9`}
+                                />
+                            </ConIcono>
+                        </Campo>
 
-                    <Campo
-                        label="Correo Electrónico:"
-                        htmlFor="prov-email"
-                        error={err('emailProveedor')}
-                        hint="ejemplo@ejemplo.com"
-                    >
-                        <input
-                            id="prov-email"
-                            type="email"
-                            value={data.emailProveedor}
-                            onChange={(e) => {
-                                setData('emailProveedor', e.target.value);
-                                clearLocal('emailProveedor');
-                            }}
-                            placeholder="proveedor@ejemplo.com"
-                            className={inputCls(!!err('emailProveedor'))}
-                        />
-                    </Campo>
-                    
-                    <Campo
-                        label="Dirección Corta:"
-                        htmlFor="prov-dir"
-                        error={err('direccionProveedor')}
-                        hint="Dirección fiscal o de despacho (opcional)."
-                        className="md:col-span-2"
-                    >
-                        <textarea
-                            id="prov-dir"
-                            value={data.direccionProveedor}
-                            onChange={(e) => {
-                                setData('direccionProveedor', e.target.value);
-                                clearLocal('direccionProveedor');
-                            }}
-                            placeholder="Av. Principal, Edificio Central, Caracas"
-                            rows={3}
-                            className={`${inputCls(!!err('direccionProveedor'))} resize-none`}
-                        />
-                    </Campo>
+                        {/* Fila 3: correo + dirección */}
+                        <Campo
+                            label="Correo Electrónico:"
+                            htmlFor="prov-email"
+                            error={err('emailProveedor')}
+                            hint={h('ejemplo@ejemplo.com (opcional).')}
+                            className="md:col-span-2"
+                        >
+                            <ConIcono icon={Mail}>
+                                <input
+                                    id="prov-email"
+                                    type="email"
+                                    value={data.emailProveedor}
+                                    onChange={(e) => {
+                                        setData('emailProveedor', e.target.value);
+                                        clearLocal('emailProveedor');
+                                    }}
+                                    placeholder="proveedor@ejemplo.com"
+                                    className={`${inputCls(!!err('emailProveedor'))} pl-9`}
+                                />
+                            </ConIcono>
+                        </Campo>
+
+                        <Campo
+                            label="Dirección Corta:"
+                            htmlFor="prov-dir"
+                            error={err('direccionProveedor')}
+                            hint={h('Dirección fiscal o de despacho (opcional).')}
+                            className="md:col-span-3"
+                        >
+                            <ConIcono icon={MapPin}>
+                                <input
+                                    id="prov-dir"
+                                    type="text"
+                                    maxLength={MAX_DIR}
+                                    value={data.direccionProveedor}
+                                    onChange={(e) => {
+                                        setData('direccionProveedor', e.target.value);
+                                        clearLocal('direccionProveedor');
+                                    }}
+                                    placeholder="Av. Principal, Edificio Central, Caracas"
+                                    className={`${inputCls(!!err('direccionProveedor'))} pl-9`}
+                                />
+                            </ConIcono>
+                        </Campo>
+                    </div>
                 </div>
             </ModalBase>
         </AppLayout>
